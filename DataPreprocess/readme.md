@@ -382,6 +382,103 @@ python DataPreprocess/scripts/run_evaluations.py --config DataPreprocess/config.
 
 評估總入口的原始資料是 `data/monthly_output/`（官方回補後、尚未線性／IDW 修復），最終資料是 `data/monthly_output_linear_idw/`。若只要評估單一月份，可加 `--month 2025-01`；若要保留舊輸出，可加 `--keep-old`。個別程式仍支援 `--repaired`，預設輸出也已改到上述 `air_quality_evaluation/` 分類資料夾。
 
+### 各繪圖與資料品質分析程式
+
+以下程式都從工作區根目錄執行，並使用 `DataPreprocess/config.json` 的測站與縣市篩選。它們只讀取資料並產生圖表／報表，不會修改原始 AQX_P_15 CSV。
+
+#### 1. 原始 tensor 時間序列圖：`plot_air_quality_tensor.py`
+
+此程式的完整用法已在[繪製 NPZ 張量](#繪製-npz-張量)說明。它讀取最終 NPZ，依測項輸出所有測站的時間序列 PNG；可用 `--measurement` 與 `--station-id` 篩選測項或測站。
+
+#### 2. 月資料品質與異常候選：`analyze_air_quality_data_quality.py`
+
+此程式分析每個月份、每個測站的 SO2／PM2.5，輸出資料摘要、品質事件與兩種圖：疑似異常的時間序列標記圖，以及測項的 histogram／boxplot。MAD robust z 與物理範圍結果是人工複核候選，不會直接刪除或修改來源值。
+
+```powershell
+# 分析官方回補後、尚未線性／IDW 修復的月資料
+python DataPreprocess/scripts/analyze_air_quality_data_quality.py `
+  --config DataPreprocess/config.json
+
+# 分析最終線性／IDW 修復資料
+python DataPreprocess/scripts/analyze_air_quality_data_quality.py `
+  --config DataPreprocess/config.json --repaired
+
+# 只分析單一月份，並指定輸出資料夾
+python DataPreprocess/scripts/analyze_air_quality_data_quality.py `
+  --config DataPreprocess/config.json `
+  --month 2025-01 `
+  --output-dir DataPreprocess/outputs/air_quality_evaluation/month_2025-01/data_quality
+```
+
+主要參數：`--input-dir` 覆寫月資料來源、`--output-dir` 覆寫輸出位置、`--repaired` 使用 `data/monthly_output_linear_idw/`、`--month YYYY-MM` 限定月份、`--mad-threshold` 覆寫 MAD robust z 門檻。輸出包含 `eda_monthly_overview.csv`、`eda_station_overview.csv`、`eda_station_measurement_summary.csv`、`data_quality_issue_events.csv`、`data_quality_issue_summary.csv`，以及依月份／測站分類的 PNG。
+
+#### 3. 每月測站圖：`plot_monthly_station_quality.py`
+
+此程式為每個月份、每個測站產生 SO2／PM2.5 小時折線圖、分布 histogram／boxplot、完整度摘要與整合 montage 圖。它適合檢查單一測站的月內時間序列與資料完整度。
+
+```powershell
+# 繪製所有月份的官方回補後月資料
+python DataPreprocess/scripts/plot_monthly_station_quality.py `
+  --config DataPreprocess/config.json
+
+# 繪製最終線性／IDW 修復資料
+python DataPreprocess/scripts/plot_monthly_station_quality.py `
+  --config DataPreprocess/config.json --repaired
+
+# 只繪製 2025 年 1 月，並另存輸出
+python DataPreprocess/scripts/plot_monthly_station_quality.py `
+  --config DataPreprocess/config.json `
+  --month 2025-01 `
+  --output-dir DataPreprocess/outputs/monthly_quality_2025-01
+```
+
+也可用 `--input-dir` 指定任何包含 `air_quality_hourly_selected_YYYY-MM.csv` 的月資料夾。預設輸出分別為 `outputs/air_quality_evaluation/original/monthly_quality/` 與 `outputs/air_quality_evaluation/final_repaired/monthly_quality/`；每個月份下再依測站建立資料夾，常見檔案包括 `so2_hourly_line.png`、`pm25_hourly_line.png`、`distributions/so2_histogram_boxplot.png`、`distributions/pm25_histogram_boxplot.png`、`station_all_charts_montage.png` 及 `completeness_summary.csv`。
+
+#### 4. 修復前後完整率比較：`plot_repair_completeness_comparison.py`
+
+此程式比較官方回補後的月資料與線性／IDW 修復後的月資料，將保留的原始觀測、線性補值、IDW 補值、異常替代及剩餘缺值分開統計，避免刪除資料列造成完整率虛高。
+
+```powershell
+python DataPreprocess/scripts/plot_repair_completeness_comparison.py `
+  --config DataPreprocess/config.json
+```
+
+可用 `--raw-dir`、`--repaired-dir`、`--repair-log` 指定兩個月資料夾及修補紀錄，`--output-dir` 指定輸出資料夾。預設輸出 `outputs/air_quality_evaluation/comparison/`，包含：
+
+| 檔案 | 內容 |
+| --- | --- |
+| `completeness_before_after_annual.png` | 全年各測項修復前／後完整率 |
+| `completeness_before_after_monthly.png` | 每月各測項修復前／後完整率 |
+| `completeness_after_composition.png` | 修復後原始值、線性／IDW 補值、異常替代與剩餘缺值組成 |
+| `completeness_before_after_summary.csv`、`completeness_before_after_monthly.csv` | 對應的全年／每月數值摘要 |
+
+#### 5. 高雄測站位置圖：`plot_kaohsiung_station_map.py`
+
+此程式讀取月資料中的測站座標，疊加高雄市與行政區界線，繪製測站位置與測站間的全連接圖；邊的距離使用 WGS84 橢球測地距離，並另存邊權重 CSV。預設使用 `data/boundaries/` 中的界線檔案。
+
+```powershell
+# 使用預設界線、月資料與輸出位置
+python DataPreprocess/scripts/plot_kaohsiung_station_map.py `
+  --config DataPreprocess/config.json
+
+# 關閉測站間連線及距離標籤
+python DataPreprocess/scripts/plot_kaohsiung_station_map.py `
+  --config DataPreprocess/config.json `
+  --no-connect-stations --no-label-distances
+```
+
+主要參數：`--input-dir` 指定月資料、`--boundary` 指定縣市界線、`--district-boundary` 指定行政區界線、`--output` 指定 PNG、`--no-label-stations` 關閉站名標籤、`--edge-alpha`／`--edge-linewidth` 調整連線樣式、`--dpi` 調整解析度。預設輸出為 `outputs/station_maps/kaohsiung_station_locations.png`，並在同一位置輸出 `kaohsiung_station_locations_edges.csv`。
+
+#### 一次產生完整品質圖表
+
+若要一次產生原始／最終修復資料的品質分析、月圖、完整率比較與剩餘缺值報表，使用：
+
+```powershell
+python DataPreprocess/scripts/run_evaluations.py --config DataPreprocess/config.json
+```
+
+此入口會先清理預設評估輸出，再依序呼叫 `analyze_air_quality_data_quality.py`、`plot_monthly_station_quality.py`、`plot_repair_completeness_comparison.py` 與 `report_remaining_missing.py`。使用 `--month 2025-01` 可只處理一個月份；使用 `--keep-old` 可保留既有評估輸出。
+
 ## 查詢修補後仍存在的缺值
 
 可用下列程式檢查 `data/monthly_output_linear_idw/` 內的逐月 CSV。程式會同時檢查測項欄位為空／非數字，以及整筆逐時資料列缺失，並把連續缺失的小時合併成區段；連續時間可跨越月份邊界。
