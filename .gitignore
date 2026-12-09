@@ -9,7 +9,17 @@ venv/
 env/
 
 # Downloaded data, tensors, windows, IMF caches, and generated reports
-/DataPreprocess/data/
+# Keep the source AQX_P_07/AQX_P_15 files and map boundaries in Git;
+# generated tensors, repaired data, samples, and other local data remain ignored.
+/DataPreprocess/data/*
+!/DataPreprocess/data/air_quality/
+/DataPreprocess/data/air_quality/*
+!/DataPreprocess/data/air_quality/raw/
+!/DataPreprocess/data/air_quality/raw/**
+!/DataPreprocess/data/boundaries/
+!/DataPreprocess/data/boundaries/**
+!/DataPreprocess/data/高屏空品區_2025_官方缺值/
+!/DataPreprocess/data/高屏空品區_2025_官方缺值/**
 /DataPreprocess/outputs/
 /GenerateIMF/plots/
 /AGSTN_custom/outputs/
