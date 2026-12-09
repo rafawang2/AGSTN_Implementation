@@ -49,6 +49,38 @@ flowchart TD
 
 預設使用 2025 年、高雄六站：美濃（47）、鳳山（50）、大寮（51）、林園（52）、楠梓（53）、小港（58）。站序按 ID 排列；可在 [DataPreprocess/config.json](DataPreprocess/config.json) 調整選站與修補參數。
 
+### 使用 AQX_P_07 中的全部高雄市測站
+
+`AQX_P_07` 雖然包含全台測站，但本專案仍以 `county: "高雄市"` 限制處理範圍。AQX_P_07 中屬於高雄市的完整 12 個測站如下：
+
+```json
+[
+  "47", "48", "49", "50", "51", "52",
+  "53", "54", "56", "57", "58", "71"
+]
+```
+
+對應測站為：美濃、橋頭、仁武、鳳山、大寮、林園、楠梓、左營、前金、前鎮、小港、復興。預設設定只使用其中 6 站；若要使用高雄市全部 12 站，將 `DataPreprocess/config.json` 改為：
+
+```json
+{
+  "station_ids": ["47", "48", "49", "50", "51", "52", "53", "54", "56", "57", "58", "71"],
+  "county": "高雄市",
+  "max_gap_hours": 3,
+  "idw_power": 2.0,
+  "outlier_robust_z_threshold": 10.0,
+  "outlier_min_delta": {"SO2": 5.0, "PM2.5": 20.0},
+  "outlier_min_ratio": 2.5
+}
+```
+
+保留 `county: "高雄市"` 可讓程式檢查測站是否真的屬於高雄市；不能將全台 80 個 AQX_P_07 ID 直接放入此設定，否則 reshape 會因縣市不符而停止。使用 12 站時，合併觀測 tensor 的形狀為 `(2, 12, 8760)`，滑動視窗的 `X` 為 `(S, 12, tau)`，模型的 `num_nodes` 會自動使用 12。執行方式不變：
+
+```powershell
+python DataPreprocess/scripts/run_preprocess.py --config DataPreprocess/config.json
+python -m GenerateIMF.make_causal_imf_samples
+```
+
 **Tensor 輸出**位於 `DataPreprocess/data/air_quality/processed/`，數值欄位為 `values`：
 
 | 檔名 | 形狀 | 軸順序 |

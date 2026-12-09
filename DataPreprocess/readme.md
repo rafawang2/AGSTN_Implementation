@@ -30,6 +30,38 @@
 
 例如只保留鳳山、大寮、小港，將 `station_ids` 改為 `["50", "51", "58"]`。更換測站後，依序重跑逐時整理、官方觀測回補、資料修補、評估，最後才建立張量；各步驟使用同一個設定檔。
 
+### 使用 AQX_P_07 中的全部高雄市測站
+
+`AQX_P_07` 涵蓋全台測站，但本專案的 `county` 仍限制為 `"高雄市"`。其中屬於高雄市的完整 12 個測站 ID 為：
+
+```json
+[
+  "47", "48", "49", "50", "51", "52",
+  "53", "54", "56", "57", "58", "71"
+]
+```
+
+對應測站為：美濃、橋頭、仁武、鳳山、大寮、林園、楠梓、左營、前金、前鎮、小港、復興。預設設定只使用 6 站；若要改成高雄市全部 12 站，請將 `config.json` 設定為：
+
+```json
+{
+  "station_ids": ["47", "48", "49", "50", "51", "52", "53", "54", "56", "57", "58", "71"],
+  "county": "高雄市",
+  "max_gap_hours": 3,
+  "idw_power": 2.0,
+  "outlier_robust_z_threshold": 10.0,
+  "outlier_min_delta": {"SO2": 5.0, "PM2.5": 20.0},
+  "outlier_min_ratio": 2.5
+}
+```
+
+請保留 `county: "高雄市"`。若把 AQX_P_07 的全台 80 個 ID 放入這份設定，reshape 會因測站不屬於高雄市而停止。使用 12 站時，合併 tensor 的形狀為 `(2, 12, 8760)`、滑動視窗 `X` 為 `(S, 12, tau)`；執行方式與預設 6 站相同：
+
+```powershell
+python DataPreprocess/scripts/run_preprocess.py --config DataPreprocess/config.json
+python -m GenerateIMF.make_causal_imf_samples
+```
+
 ## 補值與異常處理
 
 先執行 `backfill_official_air_quality.py`，使用 `data/高屏空品區_2025_官方缺值/` 的官方年度測站 CSV 回補 `data/monthly_output/`。程式以 AQX_P_07 中文站名對照設定中的測站 ID，只取 SO2、PM2.5；支援 UTF-8-SIG 與 CP950、`測站,日期,測項,00,…,23` 欄位及尾端空欄。
