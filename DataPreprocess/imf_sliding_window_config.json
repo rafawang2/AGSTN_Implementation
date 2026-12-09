@@ -1,0 +1,13 @@
+{
+  "sliding_window_config": "sliding_window_config.json",
+  "datasets": {
+    "PM2.5": {
+      "input_dir": "../GenerateIMF/PM25_IMF",
+      "k": null
+    },
+    "SO2": {
+      "input_dir": "../GenerateIMF/SO2_IMF",
+      "k": null
+    }
+  }
+}

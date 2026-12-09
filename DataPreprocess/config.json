@@ -1,0 +1,12 @@
+{
+  "station_ids": ["47", "50", "51", "52", "53", "58"],
+  "county": "高雄市",
+  "max_gap_hours": 3,
+  "idw_power": 2.0,
+  "outlier_robust_z_threshold": 10.0,
+  "outlier_min_delta": {
+    "SO2": 5.0,
+    "PM2.5": 20.0
+  },
+  "outlier_min_ratio": 2.5
+}

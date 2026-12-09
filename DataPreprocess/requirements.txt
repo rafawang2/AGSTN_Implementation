@@ -1,0 +1,7 @@
+pandas>=2.0
+numpy>=1.24
+matplotlib>=3.7
+seaborn>=0.13
+geopandas>=0.14
+shapely>=2.0
+scipy>=1.10

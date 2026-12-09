@@ -1,0 +1,5 @@
+numpy>=1.24,<3
+pandas>=2.0,<4
+EMD-signal>=1.6,<2
+matplotlib>=3.7,<4
+

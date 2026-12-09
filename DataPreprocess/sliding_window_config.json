@@ -1,0 +1,6 @@
+{
+  "input": "data/air_quality/processed/air_quality_tensor_2025.npz",
+  "output_dir": "data/air_quality/samples",
+  "tau": 6,
+  "delta": [1, 5]
+}

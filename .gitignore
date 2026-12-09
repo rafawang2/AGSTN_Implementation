@@ -1,0 +1,32 @@
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Downloaded data, tensors, windows, IMF caches, and generated reports
+/DataPreprocess/data/
+/DataPreprocess/outputs/
+/GenerateIMF/plots/
+/AGSTN_custom/outputs/
+*.pt
+*.pth
+*.ckpt
+
+# Local credentials and environment variables
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editor and operating-system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
