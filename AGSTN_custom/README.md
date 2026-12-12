@@ -227,6 +227,76 @@ python AGSTN_custom/evaluate.py --run-dir "AGSTN_custom/outputs/training/實驗�
 
 原訓練資料夾中的權重與指標保留。`--output-dir` 可改變評估輸出根目錄。若專案或資料搬家，可用 `--samples-dir`，或個別指定 `--xy-path`／`--imf-path`；程式仍會核對來源 SHA-256、站序、時間索引與 checkpoint 的切分邊界，確保使用相同版本的 test set。
 
+## 消融實驗：三個 AGSTN_wo_* 版本
+
+三個消融版本各有獨立的模型、訓練與評估入口，使用相同的原始量綱資料、因果 IMF、時間切分與指標計算方式。依上方「執行前準備」安裝套件並準備資料後，即可從專案根目錄執行。
+
+令 `c_hat` 為完整 CNN-based 分支的輸出（GCN → Conv1d → 全域平均）、`r_hat` 為 LSTM-based 分支輸出、`a(X) = sigmoid(Linear(X))` 為 Attention 門控，`H` 為形狀 `(B,N,tau)` 的 STC embedding：
+
+| 版本 | 模型差異與最終輸出 | 詳細說明 |
+| --- | --- | --- |
+| `AGSTN_custom` | 完整模型：`a(X) × ((c_hat + r_hat) / 2)` | 本文件 |
+| `AGSTN_wo_LSTM` | 移除 LSTM，直接以 Attention 調整 CNN 輸出：`a(X) × c_hat`，不再除以 2 | [無 LSTM README](../AGSTN_wo_LSTM/README.md) |
+| `AGSTN_wo_AttAdj` | 移除 Attention layer，兩分支相加取平均：`(c_hat + r_hat) / 2` | [無 Attention README](../AGSTN_wo_AttAdj/README.md) |
+| `AGSTN_wo_1dConv` | 移除 Conv1d，以 `H.mean(dim=-1, keepdim=True)` 取代原 CNN 分支輸出，再與 LSTM 平均並做 Attention adjustment | [無 Conv1d README](../AGSTN_wo_1dConv/README.md) |
+
+所有版本的最終輸出皆為 `(B,N,1)`。無 Conv1d 版本對 STC embedding 的每個測站 row 沿時間軸取平均，圖分支的輸出也是 `(B,N,1)`，單筆樣本即為 `N × 1`。
+
+### 訓練三個版本
+
+下列指令依序執行 PM2.5、提前 1 小時的三個消融實驗：
+
+```powershell
+python AGSTN_wo_LSTM/train.py --measurement pm25 --delta 1 --seed 42
+python AGSTN_wo_AttAdj/train.py --measurement pm25 --delta 1 --seed 42
+python AGSTN_wo_1dConv/train.py --measurement pm25 --delta 1 --seed 42
+```
+
+`--measurement` 可改為 `so2`，`--delta` 可改為 `5`。三個版本預設均為 tau=6、k=3、batch size=32、最多 200 epochs，並使用相同的 early stopping 與學習率設定。`--no-imf` 可額外停用 IMF；若目的是單獨比較模型元件，完整模型與各消融版本應使用相同的資料、IMF 設定、時間切分、seed 與訓練參數。
+
+快速確認資料流時，可在各訓練指令後加上 `--epochs 1 --device cpu --debug`。完整 CLI 參數可將指令改為 `python AGSTN_wo_LSTM/train.py --help`，其他兩個版本替換對應資料夾名稱即可。
+
+各版本的模型參數差異如下；`--gcn-hidden-dim` 皆保留：
+
+| 參數 | `AGSTN_wo_LSTM` | `AGSTN_wo_AttAdj` | `AGSTN_wo_1dConv` |
+| --- | --- | --- | --- |
+| `--lstm-hidden-dim` | 已移除 | 保留 | 保留 |
+| `--cnn-kernel-size` | 保留，須不大於 tau | 保留，須不大於 tau | 已移除；tau 只需為正整數 |
+
+### 輸出、重新評估與訓練曲線
+
+三個版本分別將結果寫入各自的 `AGSTN_wo_*/outputs/training/<實驗資料夾>/`。輸出格式與完整模型一致，包含 `best.pt`、`config.json`、時間切分、訓練曲線、回歸／排序指標與測試集預測。設定及指標中的 `model_variant` 與曲線標題會標示消融版本。各版本的 `outputs/` 與 Python 快取依 Git 忽略規則保留在本機。
+
+重新評估時，將下列 `實驗資料夾` 替換成該次訓練產生的資料夾名稱。評估入口會載入對應版本的模型與 checkpoint，並使用原本保存的 test split：
+
+```powershell
+python AGSTN_wo_LSTM/evaluate.py --run-dir "AGSTN_wo_LSTM/outputs/training/實驗資料夾"
+python AGSTN_wo_AttAdj/evaluate.py --run-dir "AGSTN_wo_AttAdj/outputs/training/實驗資料夾"
+python AGSTN_wo_1dConv/evaluate.py --run-dir "AGSTN_wo_1dConv/outputs/training/實驗資料夾"
+```
+
+各版本需使用自己訓練得到的 checkpoint，並搭配相同版本的評估入口。`--device cpu`、`--batch-size`、`--samples-dir` 等評估環境選項與完整模型相同。
+
+補畫訓練曲線：
+
+```powershell
+python -m AGSTN_wo_LSTM.plotting --run-dir "AGSTN_wo_LSTM/outputs/training/實驗資料夾"
+python -m AGSTN_wo_AttAdj.plotting --run-dir "AGSTN_wo_AttAdj/outputs/training/實驗資料夾"
+python -m AGSTN_wo_1dConv.plotting --run-dir "AGSTN_wo_1dConv/outputs/training/實驗資料夾"
+```
+
+訓練及評估也支援模組形式，例如 `python -m AGSTN_wo_1dConv.train` 與 `python -m AGSTN_wo_1dConv.evaluate --run-dir "實驗資料夾路徑"`。
+
+### 消融版本驗證
+
+```powershell
+python -m unittest discover -s AGSTN_wo_LSTM/tests -v
+python -m unittest discover -s AGSTN_wo_AttAdj/tests -v
+python -m unittest discover -s AGSTN_wo_1dConv/tests -v
+```
+
+測試包含各版本的數值／融合公式、形狀與梯度，以及有／無 IMF 的訓練、checkpoint 儲存與重新評估流程；無 Conv1d 版本另外涵蓋短歷史窗口與每個 STC row 的平均值。
+
 ## Test set 的 NDCG 與 P@5
 
 [論文第 5.1 節](https://doi.org/10.1145/3635140) 將每個未來時間點的測站依感測值由大到小排序，以辨識高值測站；該評估段落沒有列出 NDCG 的 gain、截斷與同分公式。本專案依本次確認，明確採用以下定義，並由訓練結束時的 test 評估與 `evaluate.py` 共用 `ranking_metrics.py`。
