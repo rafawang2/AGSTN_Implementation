@@ -1,0 +1,8 @@
+model/experiments/
+outputs/
+model/__pycache__/
+lib/__pycache__/
+*.npy
+*.pth
+*.pyc
+.DS_Store
