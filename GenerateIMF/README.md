@@ -92,14 +92,14 @@ python -m GenerateIMF.make_causal_imf_samples
 
 ## 繪製單一測站的逐視窗 EEMD 組圖
 
-`plot_imfs.py` 從 `samples/imf_samples_*.npz` 選取指定測站、指定 window，並依 `input_start_indices` 從同資料夾的原始 `air_quality_tensor_*_delta1.npz` 取得相同的 `X`。一張圖依序顯示原始 `X`、儲存的三個 IMF 欄位及 residue。實際未分解出的 IMF 為補零欄位，會在圖上標示。讀取時會檢查 `imf_source_mode="causal_window"`、測項、測站、時間軸及重建結果。
+`plot_imfs.py` 從 `samples/imf_samples_*.npz` 選取指定測站、指定 window，並依 `input_start_indices` 從原始 `air_quality_tensor_*_delta1.npz` 取得相同的 `X`。一張圖依序顯示原始 `X`、檔案中儲存的 `k` 個 IMF 欄位及 residue。實際未分解出的 IMF 為補零欄位，會在圖上標示。讀取時會檢查 `imf_source_mode="causal_window"`、測項、`tau`、測站、時間軸及重建結果。以下指令都在本專案根目錄執行。
 
 ```powershell
 python -m GenerateIMF.plot_imfs --measurement pm25 --station 美濃 --window 100
 python -m GenerateIMF.plot_imfs --measurement so2 --station 58 --window 100
 ```
 
-`--window` 是 IMF `samples` 的 **0 起算列號**，目前資料可選 `0` 至 `8753`；`--station` 可填測站名稱或 ID。預設圖片存於 `GenerateIMF/plots/window_imfs/{pm25,so2}/`。也可以指定 NPZ 與輸出位置：
+`--window` 是 IMF `samples` 的 **0 起算列號**；本專案現有的 `tau=6` 檔案可選 `0` 至 `8753`，其他檔案以各自的 window 數量為準。`--station` 可填測站名稱或 ID。預設圖片存於 `GenerateIMF/plots/window_imfs/{pm25,so2}/`。也可以指定 NPZ 與輸出位置：
 
 ```powershell
 python -m GenerateIMF.plot_imfs `
@@ -108,7 +108,17 @@ python -m GenerateIMF.plot_imfs `
   --output .\GenerateIMF\plots\my_window.png
 ```
 
-若要以 `delta=5` 的原始 `X` 檔對照，可加入 `--original-file` 指定該 NPZ；程式仍會按視窗起始索引比對。該原始檔必須包含所選 window。
+例如 `tau=12` 的 IMF 和原始視窗放在另一個專案時，直接傳入兩個檔案的路徑；程式會從 IMF 檔的 `tau` 欄位讀取 `12`，不用另外指定 `--tau`：
+
+```powershell
+$sampleDir = 'D:\OtherProject\DataPreprocess\data\air_quality\samples'  # 改成實際路徑
+python -m GenerateIMF.plot_imfs `
+  --imf-file "${sampleDir}\imf_samples_pm25_tau12_k3.npz" `
+  --original-file "${sampleDir}\air_quality_tensor_2025_pm25_tau12_delta1.npz" `
+  --station 美濃 --window 100
+```
+
+SO2 則將兩個檔名中的 `pm25` 改為 `so2`，並改用要繪製的測站。若兩檔位於同一資料夾且只有一個符合測項與 `tau` 的 `delta1` 原始檔，可省略 `--original-file`。同一資料夾若有多種 `tau` 或 `k` 的 IMF 檔，使用 `--imf-file` 指定所需檔案。若要以 `delta=5` 的原始 `X` 檔對照，也可用 `--original-file` 指定；原始檔必須包含所選 window。`tau=12` 的 IMF 檔需由各筆 12 小時 `X` 分別分解，並含有 `imf_source_mode="causal_window"`。
 
 ## 繪製分解前的原始數列
 
